@@ -1,0 +1,92 @@
+Roohu ClipForge M27 - Asset Loader Fix
+
+Fix:
+- Keeps SAF read permission when the picker offers a persistable grant.
+- Copies selected content:// video and optional camera media to a private app cache file before native Media3 export.
+- Reuses the cached copy for subsequent clips.
+- Shows a clearer error if Android cannot read/copy the selected source.
+
+Why:
+The export pipeline was passing the picker content URI directly into Media3 Transformer. Some Android document providers give temporary or provider-backed URIs that Media3's asset loader cannot read reliably.
+
+Build:
+Upload this patched project in place of the old M27 source, then run the Android debug APK workflow.
+
+Validation:
+Java source patch and project archive structure were checked. Android Gradle build/device export still need to be run on GitHub Actions/device.
+
+M29 captions (Nov 2026)
+- All 12 font files are now inside app/src/main/assets/fonts (no download at build). Luckiest Guy link was broken (404); fixed.
+- Build stops if any font file is missing.
+- Auto font by video type: Anton (gaming, reaction), Archivo Black (sports, movie), Poppins ExtraBold (everything else).
+- Spoken-word colour by video type (clean style): mint, pink, sky, coral, gold, peach, green, sand.
+- Not tested on a device. Java was not compiled here (no Android SDK).
+
+M30 song system (Nov 2026)
+- Song Brief (AI): names 3 songs for the selected clip (any song), with BPM and a reason. Buttons: Find on YouTube (plain search link), Copy name, Upload.
+- After upload the app finds each song's BPM and its 4 loudest parts. Each clip starts the song at a different loud part, so the same part is not used twice. Slow songs are tagged "emotional".
+- Export starts the song at that part (ClipExporter music.start).
+- Not done: zooms do not follow the song's beat yet (needs beat phase). Java not compiled here. Not tested on a device.
+
+M31 sounds (Nov 2026)
+- 22 real sounds (Mixkit) in app/src/main/assets/sfx: whoosh 4, riser 2, impact 7, glitch 6, pop 3. Named type_NN.wav, 16-bit mono 32 kHz.
+- The AI can now ask for "glitch" too, and is told to mix the types.
+- Each cue picks a file not used lately, with a small random pitch and volume change. The loudest moment of the sound lands on the cue.
+- If a type has no files, the old built-in synth sounds are used.
+- Skipped from pack 1 (not effects): radio signals, choir suspense (96 s), brass hum (21 s), drums of war, 8-bit gun, body cutting.
+- Tested: Sfx.java compiled and run with test stubs (runs differ, no clipping). Not tested on a phone; the full app was not compiled here.
+
+M32 sounds
+- Added riser_03..05 (helicopter-engine riser, space-stutter riser, trailer riser), impact_08 (intro transition), pop_04 (light pop). Now 27 sounds: whoosh 4, riser 5, impact 8, glitch 6, pop 4.
+
+M33 sounds
+- Added whoosh_05, whoosh_06. Now 29 sounds: whoosh 6, riser 5, impact 8, glitch 6, pop 4.
+
+M34 sounds
+- Added impact_09..12 (short bass hit, metal plate drop, wood plank drop, money bag drop). Now 33 sounds: whoosh 6, riser 5, impact 12, glitch 6, pop 4.
+- Skipped: wrong-answer buzzer (meme sound, no type for it yet), keys, ball, stones, tools box, rain.
+
+M35
+- Speech model error now shows the real reason for English and Hindi (before, every failure was shown as "not inside this APK").
+
+M36 AI agent
+- New card "Tell the AI what to change" under the plan card. The person types a request; the AI returns actions; the app applies them (caption style/font/color, captions on/off, hook text, add/remove sounds and zooms, transition, beat pulse, music, volume, ducking, look). Undo button. Option: all clips.
+- Things it cannot do yet are listed back to the person (free text anywhere, stickers, voice-over, custom sound at a time, cutting the middle, speed).
+- Tested: the action logic in node (good and bad actions, undo). The AI call and the screen were not tested on a phone.
+
+M37
+- 7 zoom/effect styles (chroma+glitch, shake, zoom-in, whip blur, flash, rgb split, colour pop). Each punch gets a different style; none comes back until all were used. Shader checked with glslangValidator (GLSL ES 100).
+- Beat sync: song beat grid (beat0, period) found at upload; zooms and sounds within 0.22 s of a beat are moved onto it at export. Rough: simple tempo tracker, can be wrong on songs with changing tempo or half/double time.
+- Captions: pages of at most 3 words (preview and export), page stays until the next page.
+- Not done: caption safe-area move (position unchanged). Java not compiled here. Not tested on a phone.
+
+M38
+- Cuts long pauses (over 0.8 s, keeps a short natural gap), leading silence and filler words (um, uh, er, hmm; only when real word times exist). Max a third of the clip, 12 cuts. Uses the speed ramp path: speed 0 = cut. Java SpeedRamp/ClipExporter skip cut parts; captions, sounds and zooms are re-timed by out().
+- Checker (critic) after the AI plan: drops effects inside cuts, keeps sounds 0.5 s apart, changes a sound type that repeats 3 times (or takes over half), at most one zoom per 2 s. Result text goes into the plan note.
+- Agent op silence_cut (on/off).
+- Tested: JS logic in node; SpeedRamp.java compiled and run with a real JSON library. ClipExporter not compiled. Not tested on a phone.
+- Not done: caption safe-area move, more frames to the AI + scene detection, batch mode, My style.
+
+M39
+- Neon-look captions moved up (were at 81 percent from the top, inside the bottom buttons area of TikTok/Instagram; now 70 percent). Other caption styles were already at about 63-68 percent.
+- AI editor now sees 8 frames (was 4) and gets frameTimes.
+- My style: requests that change global settings (or say always/never/every) are remembered (last 12) and sent to the AI planner as creatorStyle. Button "Forget my style" in the agent card.
+- Not done: queue of many videos (needs the import flow reworked and phone tests), scene detection from pictures. Existing "Auto Create" still does one video end to end.
+- Not tested on a phone. ClipExporter not compiled here.
+
+M40 reliability
+- Speech: when Groq (cloud) fails, the error now says why (before: hidden behind the offline model message).
+- Settings: "Test my keys" button (Groq via the page, Gemini/OpenRouter via the app).
+- Build: speech model download retries and is checked; after the build the APK is checked for models, fonts, sounds and the page; the build FAILS if something is missing (so a broken APK is never produced).
+- All Java files checked with javac: no syntax errors; remaining messages come from missing Android/Media3 libraries here.
+
+M41
+- Queue: the video picker takes many videos; each one goes through Auto Create, one after another. Progress line under the picker; summary at the end. Free Groq limits can stop a long queue.
+- Scene changes: a hidden player samples 32x18 pictures (about 45 per clip, max 25 s) and finds hard cuts (difference over 45). The AI is told where they are and up to 3 get a whoosh or glitch if there is no sound near. Tested the threshold on a made-up video with known cuts (found both, in-shot motion stayed under 30). Not tested inside the Android WebView.
+- Not done: preview of cuts/effects before export (the plan card lists them in words).
+
+M42 text on the video
+- New card "Text on the video": type text, pick font (11), color, position (top/upper/middle/lower), animation (pop/fade/slide), from/to seconds. Up to 6 per clip. Shown in the preview and in the export (Painter.textBlock + TextOverlay). Times follow cuts and speed ramps.
+- AI agent ops add_text / remove_text (so "put WAIT FOR IT in red at the top from 2 s to 5 s" works).
+- Tested: text logic and agent ops in node; textBlock compiled and run with stand-in Android classes (wraps to 4 lines). TextOverlay not compiled (needs Media3); not tested on a phone.
+- Not done: moving text with a finger on the preview, per-text size.
